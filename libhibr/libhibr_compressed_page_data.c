@@ -422,6 +422,25 @@ int libhibr_compressed_page_data_read_file_io_handle(
 
 		goto on_error;
 	}
+	/* Clear the part of the pages that has no uncompressed data
+	 */
+	if( uncompressed_data_size < compressed_page_data->data_size )
+	{
+		if( memory_set(
+		     &( compressed_page_data->data[ uncompressed_data_size ] ),
+		     0,
+		     compressed_page_data->data_size - uncompressed_data_size ) == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_SET_FAILED,
+			 "%s: unable to clear remaining data.",
+			 function );
+
+			goto on_error;
+		}
+	}
 #if defined( HAVE_DEBUG_OUTPUT )
 	if( libcnotify_verbose != 0 )
 	{
