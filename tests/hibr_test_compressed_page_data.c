@@ -578,6 +578,15 @@ on_error:
 	return( 0 );
 }
 
+/* Compressed page data of 1 page that consists of 32 uncompressed bytes
+ */
+uint8_t hibr_test_compressed_page_data_short_data[ 72 ] = {
+	0x81, 0x81, 0x78, 0x70, 0x72, 0x65, 0x73, 0x73, 0x00, 0x8c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
+	0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
+	0x41, 0x41, 0x41, 0x41, 0x00, 0x00, 0x00, 0x00 };
+
 /* Tests the libhibr_compressed_page_data_read_file_io_handle function
  * Returns 1 if successful or 0 if not
  */
@@ -771,6 +780,105 @@ int hibr_test_compressed_page_data_read_file_io_handle(
 		 compressed_page_data->data[ data_iterator ],
 		 (uint8_t) ( data_iterator & 0xff ) );
 	}
+	/* Test with compressed data that contains less data than the number of pages
+	 */
+	result = hibr_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = hibr_test_open_file_io_handle(
+	          &file_io_handle,
+	          hibr_test_compressed_page_data_short_data,
+	          72,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "file_io_handle",
+	 file_io_handle );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libhibr_compressed_page_data_read_file_io_handle(
+	          compressed_page_data,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	HIBR_TEST_ASSERT_EQUAL_SIZE(
+	 "data_size",
+	 compressed_page_data->data_size,
+	 (size_t) 4096 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 compressed_page_data->data );
+
+	for( data_iterator = 0;
+	     data_iterator < 4096;
+	     data_iterator++ )
+	{
+		HIBR_TEST_ASSERT_EQUAL_UINT8(
+		 "data",
+		 compressed_page_data->data[ data_iterator ],
+		 (uint8_t) ( ( data_iterator < 32 ) ? 0x41 : 0x00 ) );
+	}
+	result = hibr_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = hibr_test_open_file_io_handle(
+	          &file_io_handle,
+	          fixture,
+	          sizeof( fixture ),
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "file_io_handle",
+	 file_io_handle );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
 	/* Test error cases
 	 */
 	( ( hibr_compressed_page_data_header_t * ) fixture )->signature[ 0 ] = 0x00;
