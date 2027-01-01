@@ -54,6 +54,46 @@ int hibr_test_open_file_io_handle(
      size_t data_size,
      libcerror_error_t **error );
 
+typedef struct hibr_test_failing_io_handle hibr_test_failing_io_handle_t;
+
+struct hibr_test_failing_io_handle
+{
+	/* The data
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The current offset
+	 */
+	off64_t offset;
+
+	/* Value to indicate the IO handle is open
+	 */
+	uint8_t is_open;
+
+	/* Value to indicate determining if the IO handle is open should fail
+	 */
+	uint8_t fail_is_open;
+
+	/* Value to indicate reading should return no data
+	 */
+	uint8_t fail_read;
+
+	/* Value to indicate closing the IO handle should fail
+	 */
+	uint8_t fail_close;
+};
+
+int hibr_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     hibr_test_failing_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error );
+
 int hibr_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
@@ -69,6 +109,22 @@ int hibr_test_create_compressed_page_data_fixture(
 int hibr_test_create_file_fixture(
      uint8_t *fixture,
      size_t fixture_size,
+     libcerror_error_t **error );
+
+int hibr_test_write_file_fixture(
+     const char *filename,
+     libcerror_error_t **error );
+
+/* The value of hibr_test_failing_function if no failure should be injected
+ */
+#define HIBR_TEST_FAIL_NONE	0
+
+extern int hibr_test_failing_function;
+
+extern int hibr_test_calls_before_fail;
+
+int hibr_test_inject_failure(
+     int function_identifier,
      libcerror_error_t **error );
 
 #if defined( __cplusplus )

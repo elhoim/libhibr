@@ -51,6 +51,14 @@ extern "C" {
 
 #if defined( HAVE_HIBR_TEST_FUNCTION_HOOKS )
 
+#if defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN )
+extern int hibr_test_bindtextdomain_attempts_before_fail;
+#endif
+
+#if defined( HAVE_CLOCK_GETTIME )
+extern int hibr_test_clock_gettime_attempts_before_fail;
+#endif
+
 extern int hibr_test_fclose_attempts_before_fail;
 
 extern int hibr_test_setvbuf_attempts_before_fail;

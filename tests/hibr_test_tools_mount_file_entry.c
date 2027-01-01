@@ -1977,6 +1977,310 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry_get_number_of_sub_file_entries function with more files than supported
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_mount_file_entry_get_number_of_sub_file_entries_maximum(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_entry_t *file_entry   = NULL;
+	mount_file_system_t *file_system = NULL;
+	int file_index                   = 0;
+	int number_of_sub_file_entries   = 0;
+	int result                       = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( file_index = 0;
+	     file_index < 999;
+	     file_index++ )
+	{
+		result = mount_file_system_append_file(
+		          file_system,
+		          NULL,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test with the maximum number of files
+	 */
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "number_of_sub_file_entries",
+	 number_of_sub_file_entries,
+	 999 );
+
+	/* Test with one file more than the maximum
+	 */
+	result = mount_file_system_append_file(
+	          file_system,
+	          NULL,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	number_of_sub_file_entries = -99;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "number_of_sub_file_entries",
+	 number_of_sub_file_entries,
+	 -99 );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* The functions of which the failure can be injected
+ */
+enum HIBR_TEST_FAILING_FUNCTIONS
+{
+	HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX = 1
+};
+
+/* Wraps mount_file_system_get_file_by_index
+ * The function is always called and the failure is injected into its result
+ * Returns the result of mount_file_system_get_file_by_index or -1 if the failure is injected
+ */
+int hibr_test_mount_file_system_get_file_by_index(
+     mount_file_system_t *file_system,
+     int file_index,
+     libhibr_file_t **hibr_file,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = mount_file_system_get_file_by_index(
+	          file_system,
+	          file_index,
+	          hibr_file,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Tests the mount_file_entry_get_sub_file_entry_by_index function with the file system failing
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_mount_file_entry_get_sub_file_entry_by_index_failure(
+     void )
+{
+	libcerror_error_t *error           = NULL;
+	mount_file_entry_t *file_entry     = NULL;
+	mount_file_entry_t *sub_file_entry = NULL;
+	mount_file_system_t *file_system   = NULL;
+	int result                         = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/hibr" ),
+	          6,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          NULL,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	hibr_test_failing_function = HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX;
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "hibr_test_failing_function",
+	 hibr_test_failing_function,
+	 HIBR_TEST_FAIL_NONE );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	hibr_test_failing_function = HIBR_TEST_FAIL_NONE;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2003,6 +2307,14 @@ int main(
 	HIBR_TEST_RUN(
 	 "mount_file_entry_operations",
 	 hibr_test_tools_mount_file_entry_operations );
+
+	HIBR_TEST_RUN(
+	 "mount_file_entry_get_number_of_sub_file_entries_maximum",
+	 hibr_test_tools_mount_file_entry_get_number_of_sub_file_entries_maximum );
+
+	HIBR_TEST_RUN(
+	 "mount_file_entry_get_sub_file_entry_by_index_failure",
+	 hibr_test_tools_mount_file_entry_get_sub_file_entry_by_index_failure );
 
 	return( EXIT_SUCCESS );
 

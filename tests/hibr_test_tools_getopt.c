@@ -578,6 +578,113 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the hibrtools_getopt_usage_fprint function with an argument that does not fit on the usage line
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_getopt_usage_fprint_long_argument(
+     void )
+{
+	hibrtools_option_t options[ 1 ] = {
+		{ 0, "a_source_argument_with_a_name_that_is_longer_than_the_maximum_length_of_a_usage_line", "the source" } };
+
+	char buffer[ 1024 ];
+
+	FILE *file_stream   = NULL;
+	char *search_result = NULL;
+	void *memset_result = NULL;
+	size_t read_count   = 0;
+	int result          = 0;
+
+	memset_result = memory_set(
+	                 buffer,
+	                 0,
+	                 sizeof( buffer ) );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	file_stream = file_stream_open(
+	               "hibr_test_tools_getopt.tmp",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	hibrtools_getopt_usage_fprint(
+	 file_stream,
+	 "hibrtest",
+	 NULL,
+	 options,
+	 1 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	file_stream = file_stream_open(
+	               "hibr_test_tools_getopt.tmp",
+	               FILE_STREAM_BINARY_OPEN_READ );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              sizeof( buffer ) - 1 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	HIBR_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	/* The argument is printed on a new line, indented below the program name
+	 */
+	search_result = narrow_string_search_string(
+	                 buffer,
+	                 "Usage: hibrtest\n                a_source_argument",
+	                 read_count );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "search_result",
+	 search_result );
+
+	remove(
+	 "hibr_test_tools_getopt.tmp" );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "hibr_test_tools_getopt.tmp" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -604,6 +711,10 @@ int main(
 	HIBR_TEST_RUN(
 	 "hibrtools_getopt_usage_fprint",
 	 hibr_test_tools_getopt_usage_fprint );
+
+	HIBR_TEST_RUN(
+	 "hibrtools_getopt_usage_fprint_long_argument",
+	 hibr_test_tools_getopt_usage_fprint_long_argument );
 
 	return( EXIT_SUCCESS );
 

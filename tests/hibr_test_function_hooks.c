@@ -26,8 +26,16 @@
 #include <signal.h>
 #endif
 
+#if defined( HAVE_LIBINTL_H )
+#include <libintl.h>
+#endif
+
 #if defined( HAVE_STDIO_H )
 #include <stdio.h>
+#endif
+
+#if defined( HAVE_CLOCK_GETTIME )
+#include <time.h>
 #endif
 
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
@@ -49,6 +57,96 @@
 #if defined( HAVE_HIBR_TEST_FUNCTION_HOOKS )
 
 #if defined( HAVE_GNU_DL_DLSYM ) && defined( __GNUC__ )
+
+#if defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN )
+
+static char *(*hibr_test_real_bindtextdomain)(const char *, const char *) = NULL;
+int hibr_test_bindtextdomain_attempts_before_fail                         = -1;
+
+/* Custom bindtextdomain for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns the directory name on success or NULL on error
+ */
+char *bindtextdomain(
+     const char *domain_name,
+     const char *directory_name )
+{
+	char *result = NULL;
+
+	if( hibr_test_real_bindtextdomain == NULL )
+	{
+		hibr_test_real_bindtextdomain = dlsym(
+		                                  RTLD_NEXT,
+		                                  "bindtextdomain" );
+
+		if( hibr_test_real_bindtextdomain == NULL )
+		{
+			return( NULL );
+		}
+	}
+	if( hibr_test_bindtextdomain_attempts_before_fail == 0 )
+	{
+		hibr_test_bindtextdomain_attempts_before_fail = -1;
+
+		return( NULL );
+	}
+	else if( hibr_test_bindtextdomain_attempts_before_fail > 0 )
+	{
+		hibr_test_bindtextdomain_attempts_before_fail--;
+	}
+	result = hibr_test_real_bindtextdomain(
+	          domain_name,
+	          directory_name );
+
+	return( result );
+}
+
+#endif /* defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN ) */
+
+#if defined( HAVE_CLOCK_GETTIME )
+
+static int (*hibr_test_real_clock_gettime)(clockid_t, struct timespec *) = NULL;
+int hibr_test_clock_gettime_attempts_before_fail                         = -1;
+
+/* Custom clock_gettime for testing function error cases
+ * Note this function might fail if compiled with optimization
+ * Returns 0 on success or -1 on error
+ */
+int clock_gettime(
+     clockid_t clock_identifier,
+     struct timespec *time_structure )
+{
+	int result = 0;
+
+	if( hibr_test_real_clock_gettime == NULL )
+	{
+		hibr_test_real_clock_gettime = dlsym(
+		                                 RTLD_NEXT,
+		                                 "clock_gettime" );
+
+		if( hibr_test_real_clock_gettime == NULL )
+		{
+			return( -1 );
+		}
+	}
+	if( hibr_test_clock_gettime_attempts_before_fail == 0 )
+	{
+		hibr_test_clock_gettime_attempts_before_fail = -1;
+
+		return( -1 );
+	}
+	else if( hibr_test_clock_gettime_attempts_before_fail > 0 )
+	{
+		hibr_test_clock_gettime_attempts_before_fail--;
+	}
+	result = hibr_test_real_clock_gettime(
+	          clock_identifier,
+	          time_structure );
+
+	return( result );
+}
+
+#endif /* defined( HAVE_CLOCK_GETTIME ) */
 
 static int (*hibr_test_real_fclose)(FILE *) = NULL;
 int hibr_test_fclose_attempts_before_fail   = -1;

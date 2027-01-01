@@ -37,10 +37,19 @@
 #include "hibr_test_libcerror.h"
 #include "hibr_test_libclocale.h"
 #include "hibr_test_libuna.h"
+#include "hibr_test_unused.h"
 
 #include "../libhibr/hibr_compressed_page_data.h"
 #include "../libhibr/hibr_compressed_page_map.h"
 #include "../libhibr/hibr_memory_image_information.h"
+
+/* The function of which the failure is injected
+ */
+int hibr_test_failing_function  = HIBR_TEST_FAIL_NONE;
+
+/* The number of calls of the function before the failure is injected
+ */
+int hibr_test_calls_before_fail = 0;
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -517,6 +526,214 @@ on_error:
 	return( -1 );
 }
 
+/* Opens a failing IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int hibr_test_failing_io_handle_open(
+     intptr_t *io_handle,
+     int access_flags HIBR_TEST_ATTRIBUTE_UNUSED,
+     libcerror_error_t **error HIBR_TEST_ATTRIBUTE_UNUSED )
+{
+	HIBR_TEST_UNREFERENCED_PARAMETER( access_flags )
+	HIBR_TEST_UNREFERENCED_PARAMETER( error )
+
+	( (hibr_test_failing_io_handle_t *) io_handle )->is_open = 1;
+	( (hibr_test_failing_io_handle_t *) io_handle )->offset  = 0;
+
+	return( 1 );
+}
+
+/* Closes a failing IO handle
+ * Returns 0 if successful or -1 on error
+ */
+int hibr_test_failing_io_handle_close(
+     intptr_t *io_handle,
+     libcerror_error_t **error )
+{
+	static char *function = "hibr_test_failing_io_handle_close";
+
+	( (hibr_test_failing_io_handle_t *) io_handle )->is_open = 0;
+
+	if( ( (hibr_test_failing_io_handle_t *) io_handle )->fail_close != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "%s: unable to close IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	return( 0 );
+}
+
+/* Reads a buffer from a failing IO handle
+ * Returns the number of bytes read if successful or -1 on error
+ */
+ssize_t hibr_test_failing_io_handle_read(
+         intptr_t *io_handle,
+         uint8_t *buffer,
+         size_t size,
+         libcerror_error_t **error HIBR_TEST_ATTRIBUTE_UNUSED )
+{
+	hibr_test_failing_io_handle_t *failing_io_handle = NULL;
+
+	HIBR_TEST_UNREFERENCED_PARAMETER( error )
+
+	failing_io_handle = (hibr_test_failing_io_handle_t *) io_handle;
+
+	if( ( failing_io_handle->fail_read != 0 )
+	 || ( failing_io_handle->offset >= (off64_t) failing_io_handle->data_size ) )
+	{
+		return( 0 );
+	}
+	if( size > (size_t) ( failing_io_handle->data_size - failing_io_handle->offset ) )
+	{
+		size = (size_t) ( failing_io_handle->data_size - failing_io_handle->offset );
+	}
+	if( memory_copy(
+	     buffer,
+	     &( failing_io_handle->data[ failing_io_handle->offset ] ),
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+	failing_io_handle->offset += size;
+
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in a failing IO handle
+ * Returns the offset if successful or -1 on error
+ */
+off64_t hibr_test_failing_io_handle_seek_offset(
+         intptr_t *io_handle,
+         off64_t offset,
+         int whence,
+         libcerror_error_t **error HIBR_TEST_ATTRIBUTE_UNUSED )
+{
+	hibr_test_failing_io_handle_t *failing_io_handle = NULL;
+
+	HIBR_TEST_UNREFERENCED_PARAMETER( error )
+
+	failing_io_handle = (hibr_test_failing_io_handle_t *) io_handle;
+
+	if( whence == SEEK_CUR )
+	{
+		offset += failing_io_handle->offset;
+	}
+	else if( whence == SEEK_END )
+	{
+		offset += (off64_t) failing_io_handle->data_size;
+	}
+	if( offset < 0 )
+	{
+		return( -1 );
+	}
+	failing_io_handle->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if a failing IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+int hibr_test_failing_io_handle_is_open(
+     intptr_t *io_handle,
+     libcerror_error_t **error )
+{
+	static char *function = "hibr_test_failing_io_handle_is_open";
+
+	if( ( (hibr_test_failing_io_handle_t *) io_handle )->fail_is_open != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_GENERIC,
+		 "%s: unable to determine if IO handle is open.",
+		 function );
+
+		return( -1 );
+	}
+	return( (int) ( (hibr_test_failing_io_handle_t *) io_handle )->is_open );
+}
+
+/* Retrieves the size of a failing IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int hibr_test_failing_io_handle_get_size(
+     intptr_t *io_handle,
+     size64_t *size,
+     libcerror_error_t **error HIBR_TEST_ATTRIBUTE_UNUSED )
+{
+	HIBR_TEST_UNREFERENCED_PARAMETER( error )
+
+	*size = (size64_t) ( (hibr_test_failing_io_handle_t *) io_handle )->data_size;
+
+	return( 1 );
+}
+
+/* Creates a file IO handle of which functions can be made to fail
+ * The IO handle and data are not managed by the file IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int hibr_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     hibr_test_failing_io_handle_t *io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	static char *function = "hibr_test_failing_file_io_handle_initialize";
+
+	if( io_handle == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	io_handle->data         = data;
+	io_handle->data_size    = data_size;
+	io_handle->offset       = 0;
+	io_handle->is_open      = 0;
+	io_handle->fail_is_open = 0;
+	io_handle->fail_read    = 0;
+	io_handle->fail_close   = 0;
+
+	if( libbfio_handle_initialize(
+	     file_io_handle,
+	     (intptr_t *) io_handle,
+	     NULL,
+	     NULL,
+	     &hibr_test_failing_io_handle_open,
+	     &hibr_test_failing_io_handle_close,
+	     &hibr_test_failing_io_handle_read,
+	     NULL,
+	     &hibr_test_failing_io_handle_seek_offset,
+	     NULL,
+	     &hibr_test_failing_io_handle_is_open,
+	     &hibr_test_failing_io_handle_get_size,
+	     0,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to create file IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	return( 1 );
+}
+
 /* Closes a file IO handle for test data
  * Returns 0 if successful or -1 on error
  */
@@ -815,6 +1032,141 @@ int hibr_test_create_file_fixture(
 	fixture[ fixture_size - 512 + 1 ] = 'i';
 	fixture[ fixture_size - 512 + 2 ] = 'b';
 	fixture[ fixture_size - 512 + 3 ] = 'r';
+
+	return( 1 );
+}
+
+/* Writes a hibernation file fixture to a file
+ * Returns 1 if successful or -1 on error
+ */
+int hibr_test_write_file_fixture(
+     const char *filename,
+     libcerror_error_t **error )
+{
+	FILE *file_stream     = NULL;
+	uint8_t *fixture_data = NULL;
+	static char *function = "hibr_test_write_file_fixture";
+	size_t write_count    = 0;
+
+	fixture_data = (uint8_t *) memory_allocate(
+	                            HIBR_TEST_FILE_FIXTURE_SIZE );
+
+	if( fixture_data == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_MEMORY,
+		 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+		 "%s: unable to create fixture data.",
+		 function );
+
+		goto on_error;
+	}
+	if( hibr_test_create_file_fixture(
+	     fixture_data,
+	     HIBR_TEST_FILE_FIXTURE_SIZE,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_SET_FAILED,
+		 "%s: unable to set fixture data.",
+		 function );
+
+		goto on_error;
+	}
+	file_stream = file_stream_open(
+	               filename,
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	if( file_stream == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_OPEN_FAILED,
+		 "%s: unable to open file.",
+		 function );
+
+		goto on_error;
+	}
+	write_count = file_stream_write(
+	               file_stream,
+	               fixture_data,
+	               HIBR_TEST_FILE_FIXTURE_SIZE );
+
+	if( write_count != (size_t) HIBR_TEST_FILE_FIXTURE_SIZE )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_WRITE_FAILED,
+		 "%s: unable to write fixture data.",
+		 function );
+
+		goto on_error;
+	}
+	if( file_stream_close(
+	     file_stream ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "%s: unable to close file.",
+		 function );
+
+		file_stream = NULL;
+
+		goto on_error;
+	}
+	memory_free(
+	 fixture_data );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	if( fixture_data != NULL )
+	{
+		memory_free(
+		 fixture_data );
+	}
+	return( -1 );
+}
+
+/* Determines if the failure of a function should be injected
+ * Returns 1 if the function should fail or 0 if not
+ */
+int hibr_test_inject_failure(
+     int function_identifier,
+     libcerror_error_t **error )
+{
+	static char *function = "hibr_test_inject_failure";
+
+	if( hibr_test_failing_function != function_identifier )
+	{
+		return( 0 );
+	}
+	if( hibr_test_calls_before_fail > 0 )
+	{
+		hibr_test_calls_before_fail--;
+
+		return( 0 );
+	}
+	hibr_test_failing_function = HIBR_TEST_FAIL_NONE;
+
+	libcerror_error_set(
+	 error,
+	 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	 LIBCERROR_RUNTIME_ERROR_GENERIC,
+	 "%s: injected failure.",
+	 function );
 
 	return( 1 );
 }

@@ -1060,6 +1060,225 @@ on_error:
 	return( 0 );
 }
 
+/* The functions of which the failure can be injected
+ */
+enum HIBR_TEST_FAILING_FUNCTIONS
+{
+	HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_FREE = 1,
+	HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX,
+	HIBR_TEST_FAIL_LIBHIBR_FILE_FREE
+};
+
+/* Wraps mount_file_system_free
+ * The function is always called and the failure is injected into its result
+ * Returns the result of mount_file_system_free or -1 if the failure is injected
+ */
+int hibr_test_mount_file_system_free(
+     mount_file_system_t **file_system,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = mount_file_system_free(
+	          file_system,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_FREE,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Wraps mount_file_system_get_file_by_index
+ * The function is always called and the failure is injected into its result
+ * Returns the result of mount_file_system_get_file_by_index or -1 if the failure is injected
+ */
+int hibr_test_mount_file_system_get_file_by_index(
+     mount_file_system_t *file_system,
+     int file_index,
+     libhibr_file_t **hibr_file,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = mount_file_system_get_file_by_index(
+	          file_system,
+	          file_index,
+	          hibr_file,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Wraps libhibr_file_free
+ * The function is always called and the failure is injected into its result
+ * Returns the result of libhibr_file_free or -1 if the failure is injected
+ */
+int hibr_test_libhibr_file_free(
+     libhibr_file_t **file,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = libhibr_file_free(
+	          file,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_LIBHIBR_FILE_FREE,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Tests the mount_handle_close and mount_handle_free functions with internal functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_mount_handle_close_and_free_failures(
+     void )
+{
+	int failing_functions[ 2 ] = {
+		HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_GET_FILE_BY_INDEX,
+		HIBR_TEST_FAIL_LIBHIBR_FILE_FREE };
+
+	libcerror_error_t *error     = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int result                   = 0;
+	int test_number              = 0;
+
+	result = hibr_test_tools_mount_handle_write_fixture(
+	          _SYSTEM_STRING( "hibr_test_tools_mount_handle.tmp" ) );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test mount_handle_close
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		result = mount_handle_initialize(
+		          &mount_handle,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = mount_handle_open(
+		          mount_handle,
+		          _SYSTEM_STRING( "hibr_test_tools_mount_handle.tmp" ),
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		hibr_test_failing_function = failing_functions[ test_number ];
+
+		result = mount_handle_close(
+		          mount_handle,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		HIBR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "hibr_test_failing_function",
+		 hibr_test_failing_function,
+		 HIBR_TEST_FAIL_NONE );
+
+		result = mount_handle_free(
+		          &mount_handle,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Test mount_handle_free
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	hibr_test_failing_function = HIBR_TEST_FAIL_MOUNT_FILE_SYSTEM_FREE;
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "mount_handle",
+	 mount_handle );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "hibr_test_failing_function",
+	 hibr_test_failing_function,
+	 HIBR_TEST_FAIL_NONE );
+
+	return( 1 );
+
+on_error:
+	hibr_test_failing_function = HIBR_TEST_FAIL_NONE;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1090,6 +1309,10 @@ int main(
 	HIBR_TEST_RUN(
 	 "mount_handle_open_close_and_lookup",
 	 hibr_test_tools_mount_handle_open_close_and_lookup );
+
+	HIBR_TEST_RUN(
+	 "mount_handle_close_and_free_failures",
+	 hibr_test_tools_mount_handle_close_and_free_failures );
 
 	return( EXIT_SUCCESS );
 

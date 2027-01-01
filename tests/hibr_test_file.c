@@ -38,6 +38,7 @@
 
 #include <time.h>
 
+#include "hibr_test_function_hooks.h"
 #include "hibr_test_functions.h"
 #include "hibr_test_getopt.h"
 #include "hibr_test_libbfio.h"
@@ -4128,6 +4129,284 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBHIBR_DLL_IMPORT ) */
 
+/* Tests the libhibr_file functions with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_file_failing_file_io_handle(
+     void )
+{
+	hibr_test_failing_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libhibr_file_t *file             = NULL;
+	uint8_t *fixture_data            = NULL;
+	int result                       = 0;
+
+	fixture_data = (uint8_t *) memory_allocate(
+	                            HIBR_TEST_FILE_FIXTURE_SIZE );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "fixture_data",
+	 fixture_data );
+
+	result = hibr_test_create_file_fixture(
+	          fixture_data,
+	          HIBR_TEST_FILE_FIXTURE_SIZE,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = hibr_test_failing_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          fixture_data,
+	          HIBR_TEST_FILE_FIXTURE_SIZE,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libhibr_file_initialize(
+	          &file,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test libhibr_file_open_file_io_handle when it cannot be determined if the file IO handle is open
+	 */
+	io_handle.fail_is_open = 1;
+
+	result = libhibr_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBHIBR_OPEN_READ,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle.fail_is_open = 0;
+
+	/* Test libhibr_file_close with a file IO handle that cannot be closed
+	 */
+	result = libhibr_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBHIBR_OPEN_READ,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle.fail_close = 1;
+
+	result = libhibr_file_close(
+	          file,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The file is closed despite the failure
+	 */
+	result = libhibr_file_close(
+	          file,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test libhibr_file_free with a file IO handle that cannot be closed
+	 */
+	io_handle.fail_close = 0;
+
+	result = libhibr_file_open_file_io_handle(
+	          file,
+	          file_io_handle,
+	          LIBHIBR_OPEN_READ,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle.fail_close = 1;
+
+	result = libhibr_file_free(
+	          &file,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "file",
+	 file );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 fixture_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libhibr_file_free(
+		 &file,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( fixture_data != NULL )
+	{
+		memory_free(
+		 fixture_data );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN )
+
+/* Tests the libhibr_file_initialize function with bindtextdomain failing
+ * This test must run before the first successful libhibr_file_initialize
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_file_initialize_with_bindtextdomain_failure(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	libhibr_file_t *file     = NULL;
+	int result               = 0;
+
+	hibr_test_bindtextdomain_attempts_before_fail = 0;
+
+	result = libhibr_file_initialize(
+	          &file,
+	          &error );
+
+	if( hibr_test_bindtextdomain_attempts_before_fail != -1 )
+	{
+		/* The library does not use bindtextdomain
+		 */
+		hibr_test_bindtextdomain_attempts_before_fail = -1;
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libhibr_file_free(
+		          &file,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	else
+	{
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		HIBR_TEST_ASSERT_IS_NULL(
+		 "file",
+		 file );
+
+		HIBR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file != NULL )
+	{
+		libhibr_file_free(
+		 &file,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -4182,6 +4461,14 @@ int main(
 	 NULL );
 #endif
 
+#if defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN )
+
+	HIBR_TEST_RUN(
+	 "libhibr_file_initialize_with_bindtextdomain_failure",
+	 hibr_test_file_initialize_with_bindtextdomain_failure );
+
+#endif /* defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_LIBINTL_H ) && defined( HAVE_BINDTEXTDOMAIN ) */
+
 	HIBR_TEST_RUN(
 	 "libhibr_file_initialize",
 	 hibr_test_file_initialize );
@@ -4189,6 +4476,10 @@ int main(
 	HIBR_TEST_RUN(
 	 "libhibr_file_free",
 	 hibr_test_file_free );
+
+	HIBR_TEST_RUN(
+	 "libhibr_file_failing_file_io_handle",
+	 hibr_test_file_failing_file_io_handle );
 
 #if defined( __GNUC__ ) && !defined( LIBHIBR_DLL_IMPORT )
 
