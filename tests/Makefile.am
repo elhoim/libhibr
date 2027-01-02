@@ -149,24 +149,14 @@ libhibr_test_tools_hibrinfo_la_CPPFLAGS = \
 	-Dmain=hibr_test_hibrinfo_main \
 	-Dwmain=hibr_test_hibrinfo_wmain
 
+# Includes ../hibrtools/hibrmount.c
 libhibr_test_tools_hibrmount_la_SOURCES = \
-	../hibrtools/hibrmount.c
+	hibr_test_tools_hibrmount_main.c
 
 libhibr_test_tools_hibrmount_la_CPPFLAGS = \
 	$(AM_CPPFLAGS) \
 	-ULIBHIBR_DLL_IMPORT \
 	-Dclose=hibr_test_close \
-	-Dfuse_daemonize=hibr_test_fuse_daemonize \
-	-Dfuse_destroy=hibr_test_fuse_destroy \
-	-Dfuse_loop=hibr_test_fuse_loop \
-	-Dfuse_mount=hibr_test_fuse_mount \
-	-Dfuse_new_30=hibr_test_fuse_new \
-	-Dfuse_new_31=hibr_test_fuse_new \
-	-D_fuse_new_30=hibr_test_fuse_new_with_version \
-	-D_fuse_new_31=hibr_test_fuse_new_with_version \
-	-Dfuse_opt_add_arg=hibr_test_fuse_opt_add_arg \
-	-Dfuse_opt_free_args=hibr_test_fuse_opt_free_args \
-	-Dfuse_unmount=hibr_test_fuse_unmount \
 	-Dhibrtools_getopt_get_options_string=hibr_test_hibrtools_getopt_get_options_string \
 	-Dhibrtools_output_initialize=hibr_test_hibrtools_output_initialize \
 	-Dlibclocale_initialize=hibr_test_libclocale_initialize \

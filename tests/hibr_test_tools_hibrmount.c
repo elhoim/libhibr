@@ -45,17 +45,12 @@
 #include "../hibrtools/mount_fuse.h"
 #include "../hibrtools/mount_handle.h"
 
-/* hibrmount.c is compiled for this test program with main, the functions
- * that are wrapped below and the FUSE functions renamed
+/* hibrmount.c is compiled for this test program with main and the functions
+ * that are wrapped below renamed, hibr_test_tools_hibrmount_main.c renames
+ * the FUSE functions
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
 #define hibr_test_hibrmount_main	hibr_test_hibrmount_wmain
-#endif
-
-/* The FUSE functions cannot be replaced on Cygwin, where they are defined in the FUSE headers
- */
-#if ( defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE ) ) && !defined( __CYGWIN__ )
-#define HAVE_HIBR_TEST_FUSE	1
 #endif
 
 int hibr_test_hibrmount_main(
@@ -278,7 +273,7 @@ int hibr_test_mount_handle_free(
 	         error ) );
 }
 
-#if defined( HAVE_HIBR_TEST_FUSE )
+#if defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE )
 
 /* The values passed to the replacements of the FUSE functions
  */
@@ -416,25 +411,6 @@ struct fuse *hibr_test_fuse_new(
 	         private_data ) );
 }
 
-/* Replaces the function that fuse_new calls as of FUSE 3.17
- * Returns a handle if successful or NULL on error
- */
-struct fuse *hibr_test_fuse_new_with_version(
-              struct fuse_args *arguments HIBR_TEST_ATTRIBUTE_UNUSED,
-              const struct fuse_operations *operations,
-              size_t operations_size HIBR_TEST_ATTRIBUTE_UNUSED,
-              void *version HIBR_TEST_ATTRIBUTE_UNUSED,
-              void *private_data )
-{
-	HIBR_TEST_UNREFERENCED_PARAMETER( arguments )
-	HIBR_TEST_UNREFERENCED_PARAMETER( operations_size )
-	HIBR_TEST_UNREFERENCED_PARAMETER( version )
-
-	return( hibr_test_fuse_create_handle(
-	         operations,
-	         private_data ) );
-}
-
 /* Replaces fuse_mount
  * Returns 0 if successful or -1 on error
  */
@@ -460,10 +436,10 @@ void hibr_test_fuse_unmount(
 
 #else
 
-/* Replaces fuse_new of FUSE 2, which is not renamed since in FUSE 3 it is a macro
+/* Replaces fuse_new of FUSE 2
  * Returns a handle if successful or NULL on error
  */
-struct fuse *fuse_new(
+struct fuse *hibr_test_fuse_new(
               struct fuse_chan *fuse_channel HIBR_TEST_ATTRIBUTE_UNUSED,
               struct fuse_args *arguments HIBR_TEST_ATTRIBUTE_UNUSED,
               const struct fuse_operations *operations,
@@ -574,7 +550,7 @@ void hibr_test_fuse_reset(
 	hibr_test_fuse_destroy_count       = 0;
 }
 
-#endif /* defined( HAVE_HIBR_TEST_FUSE ) */
+#endif /* defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE ) */
 
 /* Closes and frees the mount handle, which main leaves to mount_fuse_destroy
  */
@@ -826,7 +802,7 @@ on_error:
 	return( 0 );
 }
 
-#if defined( HAVE_HIBR_TEST_FUSE )
+#if defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE )
 
 /* Tests mounting the file system in the hibrmount main function, with the FUSE functions replaced
  * Returns 1 if successful or 0 if not
@@ -1096,7 +1072,7 @@ on_error:
 	return( 0 );
 }
 
-#endif /* defined( HAVE_HIBR_TEST_FUSE ) */
+#endif /* defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE ) */
 
 /* On Windows the signal handler uses _close, which is not replaced
  */
@@ -1217,13 +1193,13 @@ int main(
 	 "hibrmount_main",
 	 hibr_test_tools_hibrmount_main );
 
-#if defined( HAVE_HIBR_TEST_FUSE )
+#if defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE )
 
 	HIBR_TEST_RUN(
 	 "hibrmount_mount",
 	 hibr_test_tools_hibrmount_mount );
 
-#endif /* defined( HAVE_HIBR_TEST_FUSE ) */
+#endif /* defined( HAVE_LIBFUSE ) || defined( HAVE_LIBFUSE3 ) || defined( HAVE_LIBOSXFUSE ) */
 
 #if !defined( WINAPI ) || defined( __CYGWIN__ )
 
