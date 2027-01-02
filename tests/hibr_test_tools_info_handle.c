@@ -37,6 +37,17 @@
 
 #include "../hibrtools/info_handle.h"
 
+#if !defined( LIBHIBR_HAVE_BFIO )
+
+LIBHIBR_EXTERN \
+int libhibr_file_open_file_io_handle(
+     libhibr_file_t *file,
+     libbfio_handle_t *file_io_handle,
+     int access_flags,
+     libhibr_error_t **error );
+
+#endif /* !defined( LIBHIBR_HAVE_BFIO ) */
+
 /* Writes a hibernation file fixture to disk
  * Returns 1 if successful or 0 if not
  */
@@ -371,6 +382,131 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the info_handle_free function with an input file that cannot be closed
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_info_handle_free_with_close_failure(
+     void )
+{
+	hibr_test_failing_io_handle_t io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	info_handle_t *info_handle       = NULL;
+	uint8_t *fixture_data            = NULL;
+	int result                       = 0;
+
+	fixture_data = (uint8_t *) memory_allocate(
+	                            HIBR_TEST_FILE_FIXTURE_SIZE );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "fixture_data",
+	 fixture_data );
+
+	result = hibr_test_create_file_fixture(
+	          fixture_data,
+	          HIBR_TEST_FILE_FIXTURE_SIZE,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = hibr_test_failing_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          fixture_data,
+	          HIBR_TEST_FILE_FIXTURE_SIZE,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libhibr_file_open_file_io_handle(
+	          info_handle->input_file,
+	          file_io_handle,
+	          LIBHIBR_OPEN_READ,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle.fail_close = 1;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 fixture_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( fixture_data != NULL )
+	{
+		memory_free(
+		 fixture_data );
+	}
+	return( 0 );
+}
+
 /* Tests the info_handle_signal_abort function
  * Returns 1 if successful or 0 if not
  */
@@ -701,6 +837,106 @@ on_error:
 	return( 0 );
 }
 
+/* The functions of which the failure can be injected
+ */
+enum HIBR_TEST_FAILING_FUNCTIONS
+{
+	HIBR_TEST_FAIL_LIBHIBR_FILE_SIGNAL_ABORT = 1
+};
+
+/* Wraps libhibr_file_signal_abort
+ * The function is always called and the failure is injected into its result
+ * Returns the result of libhibr_file_signal_abort or -1 if the failure is injected
+ */
+int hibr_test_libhibr_file_signal_abort(
+     libhibr_file_t *file,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = libhibr_file_signal_abort(
+	          file,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_LIBHIBR_FILE_SIGNAL_ABORT,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Tests the info_handle_signal_abort function with the input file failing to signal abort
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_info_handle_signal_abort_failure(
+     void )
+{
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	hibr_test_failing_function = HIBR_TEST_FAIL_LIBHIBR_FILE_SIGNAL_ABORT;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "hibr_test_failing_function",
+	 hibr_test_failing_function,
+	 HIBR_TEST_FAIL_NONE );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	hibr_test_failing_function = HIBR_TEST_FAIL_NONE;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -725,12 +961,20 @@ int main(
 	 hibr_test_tools_info_handle_free );
 
 	HIBR_TEST_RUN(
+	 "info_handle_free_with_close_failure",
+	 hibr_test_tools_info_handle_free_with_close_failure );
+
+	HIBR_TEST_RUN(
 	 "info_handle_signal_abort",
 	 hibr_test_tools_info_handle_signal_abort );
 
 	HIBR_TEST_RUN(
 	 "info_handle_open_close_fprint",
 	 hibr_test_tools_info_handle_open_close_fprint );
+
+	HIBR_TEST_RUN(
+	 "info_handle_signal_abort_failure",
+	 hibr_test_tools_info_handle_signal_abort_failure );
 
 	return( EXIT_SUCCESS );
 

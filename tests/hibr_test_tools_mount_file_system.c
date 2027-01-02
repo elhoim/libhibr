@@ -30,6 +30,8 @@
 #include <stdlib.h>
 #endif
 
+#include "hibr_test_function_hooks.h"
+#include "hibr_test_functions.h"
 #include "hibr_test_libcerror.h"
 #include "hibr_test_libhibr.h"
 #include "hibr_test_macros.h"
@@ -1490,6 +1492,347 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_system functions with internal functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_mount_file_system_internal_failures(
+     void )
+{
+	libcdata_array_t *files_array    = NULL;
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+#if defined( HAVE_HIBR_TEST_MEMORY )
+	int number_of_files              = 0;
+	int test_number                  = 0;
+#endif
+
+#if defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+	/* Test mount_file_system_initialize with clock_gettime failing
+	 */
+	hibr_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	if( hibr_test_clock_gettime_attempts_before_fail != -1 )
+	{
+		/* The file system does not use clock_gettime
+		 */
+		hibr_test_clock_gettime_attempts_before_fail = -1;
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = mount_file_system_free(
+		          &file_system,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	else
+	{
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		HIBR_TEST_ASSERT_IS_NULL(
+		 "file_system",
+		 file_system );
+
+		HIBR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_HIBR_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) */
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_HIBR_TEST_MEMORY )
+	/* Test mount_file_system_append_file with realloc failing
+	 * The array is resized once its allocated entries are in use
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		hibr_test_realloc_attempts_before_fail = 0;
+
+		result = mount_file_system_append_file(
+		          file_system,
+		          NULL,
+		          &error );
+
+		if( hibr_test_realloc_attempts_before_fail == -1 )
+		{
+			break;
+		}
+		hibr_test_realloc_attempts_before_fail = -1;
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	if( test_number < 64 )
+	{
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		HIBR_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = mount_file_system_get_number_of_files(
+		          file_system,
+		          &number_of_files,
+		          &error );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		HIBR_TEST_ASSERT_EQUAL_INT(
+		 "number_of_files",
+		 number_of_files,
+		 test_number );
+	}
+#endif /* defined( HAVE_HIBR_TEST_MEMORY ) */
+
+	/* Test mount_file_system_signal_abort with a missing files array
+	 */
+	files_array              = file_system->files_array;
+	file_system->files_array = NULL;
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up, the array only contains empty entries
+	 */
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* The functions of which the failure can be injected
+ */
+enum HIBR_TEST_FAILING_FUNCTIONS
+{
+	HIBR_TEST_FAIL_LIBCDATA_ARRAY_FREE = 1,
+	HIBR_TEST_FAIL_LIBCDATA_ARRAY_GET_ENTRY_BY_INDEX
+};
+
+/* Wraps libcdata_array_free
+ * The function is always called and the failure is injected into its result
+ * Returns the result of libcdata_array_free or -1 if the failure is injected
+ */
+int hibr_test_libcdata_array_free(
+     libcdata_array_t **array,
+     int (*entry_free_function)(
+            intptr_t **entry,
+            libcerror_error_t **error ),
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = libcdata_array_free(
+	          array,
+	          entry_free_function,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_LIBCDATA_ARRAY_FREE,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Wraps libcdata_array_get_entry_by_index
+ * The function is always called and the failure is injected into its result
+ * Returns the result of libcdata_array_get_entry_by_index or -1 if the failure is injected
+ */
+int hibr_test_libcdata_array_get_entry_by_index(
+     libcdata_array_t *array,
+     int entry_index,
+     intptr_t **entry,
+     libcerror_error_t **error )
+{
+	int result = 0;
+
+	result = libcdata_array_get_entry_by_index(
+	          array,
+	          entry_index,
+	          entry,
+	          error );
+
+	if( hibr_test_inject_failure(
+	     HIBR_TEST_FAIL_LIBCDATA_ARRAY_GET_ENTRY_BY_INDEX,
+	     error ) != 0 )
+	{
+		return( -1 );
+	}
+	return( result );
+}
+
+/* Tests the mount_file_system functions with the files array failing
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_tools_mount_file_system_array_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          NULL,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	hibr_test_failing_function = HIBR_TEST_FAIL_LIBCDATA_ARRAY_GET_ENTRY_BY_INDEX;
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "hibr_test_failing_function",
+	 hibr_test_failing_function,
+	 HIBR_TEST_FAIL_NONE );
+
+	hibr_test_failing_function = HIBR_TEST_FAIL_LIBCDATA_ARRAY_FREE;
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NULL(
+	 "file_system",
+	 file_system );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "hibr_test_failing_function",
+	 hibr_test_failing_function,
+	 HIBR_TEST_FAIL_NONE );
+	return( 1 );
+
+on_error:
+	hibr_test_failing_function = HIBR_TEST_FAIL_NONE;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1528,6 +1871,14 @@ int main(
 	HIBR_TEST_RUN(
 	 "mount_file_system_files_and_paths",
 	 hibr_test_tools_mount_file_system_files_and_paths );
+
+	HIBR_TEST_RUN(
+	 "mount_file_system_internal_failures",
+	 hibr_test_tools_mount_file_system_internal_failures );
+
+	HIBR_TEST_RUN(
+	 "mount_file_system_array_failures",
+	 hibr_test_tools_mount_file_system_array_failures );
 
 	return( EXIT_SUCCESS );
 

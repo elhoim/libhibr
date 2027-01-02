@@ -281,7 +281,24 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_output tools_signal])
+  [tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_output tools_signal])
+
+dnl Tests the tools main functions, which print to stdout and stderr.
+m4_foreach_w(
+  [test_name],
+  [hibr_test_tools_hibrinfo hibr_test_tools_hibrmount],
+  [AT_SETUP([test_name])
+
+  AT_SKIP_IF(
+    [test -n "${SKIP_TOOLS_TESTS}"])
+
+  AT_CHECK(
+    [ath_fn_run_test_binary test_name],
+    [0],
+    [ignore],
+    [ignore])
+
+  AT_CLEANUP])
 
 RUN_TEST_HIBRTOOL_AND_COMPARE_STDOUT(
   [hibrinfo],
@@ -364,6 +381,40 @@ TEST_FILE=`ath_fn_resolve_test_file "$abs_srcdir/data/hibrmount_missing_source"`
 
 AT_CHECK(
   [ath_fn_run_hibrtools_binary hibrmount "${TEST_FILE}" mount_point > /dev/null 2> /dev/null],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([hibrmount with unsupported extended options])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+TEST_FILE=`ath_fn_resolve_test_file "$abs_srcdir/data/file.1"`
+
+AT_CHECK(
+  [ath_fn_run_hibrtools_binary hibrmount -X hibr_unsupported_option "${TEST_FILE}" mount_point > /dev/null 2> /dev/null],
+  [1],
+  [ignore],
+  [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([hibrmount with missing mount point directory])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}" || test -n "${SKIP_TOOLS_END_TO_END_TESTS}"])
+
+dnl With Dokan a mount failure does not set the exit status.
+AT_SKIP_IF(
+  [test -f "$abs_top_builddir/hibrtools/hibrmount.exe"])
+
+TEST_FILE=`ath_fn_resolve_test_file "$abs_srcdir/data/file.1"`
+
+AT_CHECK(
+  [ath_fn_run_hibrtools_binary hibrmount -v "${TEST_FILE}" missing_directory/mount_point > /dev/null 2> /dev/null],
   [1],
   [ignore],
   [ignore])

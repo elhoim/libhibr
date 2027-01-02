@@ -1322,6 +1322,154 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libhibr_check_file_signature_file_io_handle function with a file IO handle that fails
+ * Returns 1 if successful or 0 if not
+ */
+int hibr_test_check_file_signature_file_io_handle_failing(
+     void )
+{
+	hibr_test_failing_io_handle_t io_handle;
+
+	uint8_t data[ 512 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	void *memset_result              = NULL;
+	int result                       = 0;
+
+	memset_result = memory_set(
+	                 data,
+	                 0,
+	                 512 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	data[ 0 ] = 'h';
+	data[ 1 ] = 'i';
+	data[ 2 ] = 'b';
+	data[ 3 ] = 'r';
+
+	result = hibr_test_failing_file_io_handle_initialize(
+	          &file_io_handle,
+	          &io_handle,
+	          data,
+	          512,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test regular cases
+	 */
+	result = libhibr_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "io_handle.is_open",
+	 (int) io_handle.is_open,
+	 0 );
+
+	/* Test error cases
+	 */
+	io_handle.fail_is_open = 1;
+
+	result = libhibr_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle.fail_is_open = 0;
+	io_handle.fail_close   = 1;
+
+	result = libhibr_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with the signature that cannot be read
+	 */
+	io_handle.fail_close = 0;
+	io_handle.fail_read  = 1;
+
+	result = libhibr_check_file_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	HIBR_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "io_handle.is_open",
+	 (int) io_handle.is_open,
+	 0 );
+
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	HIBR_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1381,6 +1529,10 @@ int main(
 	HIBR_TEST_RUN(
 	 "libhibr_set_codepage",
 	 hibr_test_set_codepage );
+
+	HIBR_TEST_RUN(
+	 "libhibr_check_file_signature_file_io_handle_failing",
+	 hibr_test_check_file_signature_file_io_handle_failing );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 
